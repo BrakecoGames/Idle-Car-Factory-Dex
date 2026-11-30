@@ -2,6 +2,7 @@
 /* Car Factory Tycoon — speldata (stations, modellen, upgrades, technologie, missies, prestaties) */
 (function () {
   const CFT = (globalThis.CFT = globalThis.CFT || {});
+  CFT.VERSION = '1.1.0';
 
   // ---- Productiestations (in vaste volgorde te bouwen) ----
   CFT.STATIONS = [
