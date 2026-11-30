@@ -1,5 +1,19 @@
 # Car Factory Tycoon — release notes
 
+## v1.2.0 — 2026-11-30
+
+### Nieuw
+- **Upgrades in de fabriek:** *Auto Production* koop en upgrade je met een knop boven de stapeltoren, het *Sales Team* met een knop boven de showroom. De knoppen hangen aan de 3D-objecten, bewegen mee met de camera en blijven leesbaar. Groen = betaalbaar, grijs = te duur; pulseert bij de eerste aankoop; verdwijnt bij het maximum.
+- Upgrades-paneel: *📍 In factory* brengt de camera naar de knop.
+
+### Verbeterd
+- Tutorial wijst naar de knoppen in de fabriek.
+- Op schermen van 641–1099 px breed valt het begin van de fabriek niet meer onder de missiekaarten.
+- De hint "Tap a car to sell it" staat lager in de showroom.
+
+### Compatibiliteit
+- Zelfde upgradesysteem, prijzen en savegames als v1.1.0. In de 2D-versie (zonder WebGL) blijft kopen via het paneel.
+
 ## v1.1.0 — 2026-11-30
 
 ### Nieuw
