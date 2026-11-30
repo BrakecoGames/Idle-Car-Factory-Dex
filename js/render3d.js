@@ -832,6 +832,81 @@
     pill(x, by + (small ? 16 : 20), '📺 Finish now', '#d97706', { small, pulse: true });
     R.hits.push({ x: x - 80, y: y - 16, w: 160, h: small ? 44 : 56, kind: 'buildsite', which });
   }
+  // ================= Upgradeknoppen in de fabriek (aan 3D-objecten gekoppeld) =================
+  // Ankers in spel-coördinaten [x, y, z] op lijn 1: boven de stapeltoren en boven het showroombord.
+  const UPG_ANCHORS = {
+    autoProd: [-2.03, BELT_Y, 4.05],
+    autoSell: [LOT_X + 2.25, 0.1, 2.72],
+  };
+  R.upgButtons = {};     // laatst getekende schermrechthoek per upgrade (voor tutorial-hints en tests)
+  R.blockers = [];       // schermrechthoeken van interface-elementen (gezet door ui.js); knoppen ontwijken deze
+  R.upgAnchor = id => UPG_ANCHORS[id];
+  const overlaps = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+  function upgButton(id) {
+    delete R.upgButtons[id];
+    const u = G.upgDef(id);
+    if (!u || G.upgMaxed(id)) return;
+    const a = UPG_ANCHORS[id];
+    _v.set(a[0], a[2], a[1]).project(camera);
+    if (_v.z > 1 || Math.abs(_v.x) > 1.1 || Math.abs(_v.y) > 1.1) return; // achter de camera of buiten beeld
+    const ax = (_v.x + 1) / 2 * W, ay = (1 - _v.y) / 2 * H;
+    const lvl = G.s.upg[id], cost = G.upgCost(id), afford = G.s.money >= cost;
+    // vaste schermgrootte met een kleine zoomcorrectie: altijd leesbaar, nooit enorm
+    const sc = Math.max(0.86, Math.min(1.08, 0.8 + R.cam.zoom * 0.3));
+    const compact = R.cam.zoom < 0.26;
+    const title = compact ? `${u.icon} ${CFT.fmtMoney(cost)}` : lvl ? `${u.icon} ${u.name} · Lv ${lvl}` : `${u.icon} ${u.name}`;
+    const sub = compact ? '' : `${lvl ? `Upgrade to Lv ${lvl + 1}` : 'Buy'} · ${CFT.fmtMoney(cost)}`;
+    const tf = Math.round(12.5 * sc), sf = Math.round(12 * sc);
+    octx.font = `800 ${tf}px system-ui, -apple-system, Segoe UI, sans-serif`;
+    const tw = octx.measureText(title).width;
+    octx.font = `700 ${sf}px system-ui, -apple-system, Segoe UI, sans-serif`;
+    const sw = sub ? octx.measureText(sub).width : 0;
+    const w = Math.max(tw, sw) + 22 * sc, h = compact ? 26 * sc : 42 * sc, pin = 12 * sc;
+    // plaats: boven het anker; bij overlap met de interface onder het anker of opzij schuiven
+    // ligt het object zelf onder de interface, dan ziet de speler het niet: geen knop tonen
+    if (R.blockers.some(r => ax > r.x && ax < r.x + r.w && ay > r.y && ay < r.y + r.h)) return;
+    const side = w / 2 + 18;
+    const cands = [[0, -pin - h], [0, pin], [side, -h / 2], [-side, -h / 2], [side, -pin - h], [-side, -pin - h],
+      [side, pin], [-side, pin], [0, -pin * 3 - h], [0, pin * 3]];
+    let box = null;
+    for (const [dx, dy] of cands) {
+      const b = { x: ax + dx - w / 2, y: ay + dy, w, h };
+      if (b.x < 4 || b.x + b.w > W - 4 || b.y < 4 || b.y + b.h > H - 4) continue;
+      if (!R.blockers.some(r => overlaps(b, r))) { box = b; break; }
+    }
+    if (!box) return; // geen vrije plek: liever niet tonen dan een andere knop bedekken
+    const pulse = afford && lvl === 0;
+    const k = pulse ? 1 + Math.sin(time * 5) * 0.045 : 1;
+    const cx = box.x + w / 2, cy = box.y + h / 2;
+    // pootje naar het 3D-object
+    octx.strokeStyle = afford ? 'rgba(134,239,172,0.9)' : 'rgba(148,163,184,0.75)'; octx.lineWidth = 2;
+    octx.beginPath(); octx.moveTo(ax, ay); octx.lineTo(Math.max(box.x + 8, Math.min(box.x + w - 8, ax)), ay < box.y ? box.y : box.y + h); octx.stroke();
+    octx.fillStyle = afford ? '#22c55e' : '#64748b'; octx.beginPath(); octx.arc(ax, ay, 3.5, 0, Math.PI * 2); octx.fill();
+    octx.save(); octx.translate(cx, cy); octx.scale(k, k);
+    if (pulse) { octx.shadowColor = 'rgba(74,222,128,0.85)'; octx.shadowBlur = 14 + Math.sin(time * 5) * 6; }
+    octx.fillStyle = 'rgba(0,0,0,0.35)'; roundRect(-w / 2, -h / 2 + 3, w, h, 11 * sc); octx.fill();
+    octx.shadowBlur = 0;
+    let g;
+    if (afford) { g = octx.createLinearGradient(0, -h / 2, 0, h / 2); g.addColorStop(0, '#4ade80'); g.addColorStop(1, '#16a34a'); }
+    octx.fillStyle = afford ? g : 'rgba(51,65,85,0.94)'; roundRect(-w / 2, -h / 2, w, h, 11 * sc); octx.fill();
+    octx.strokeStyle = afford ? '#bbf7d0' : '#64748b'; octx.lineWidth = 1.5; octx.stroke();
+    octx.textAlign = 'center'; octx.textBaseline = 'middle';
+    octx.fillStyle = afford ? '#ffffff' : '#e2e8f0';
+    octx.font = `800 ${tf}px system-ui, -apple-system, Segoe UI, sans-serif`;
+    octx.fillText(title, 0, compact ? 1 : -h / 4 + 2);
+    if (sub) { octx.font = `700 ${sf}px system-ui, -apple-system, Segoe UI, sans-serif`; octx.fillStyle = afford ? '#f0fdf4' : '#94a3b8'; octx.fillText(sub, 0, h / 4); }
+    octx.restore();
+    // klikgebied minstens 44 px hoog voor touch
+    const hh = Math.max(44, h), hit = { x: box.x - 4, y: cy - hh / 2, w: w + 8, h: hh, kind: 'upgbtn', id };
+    R.hits.push(hit);
+    R.upgButtons[id] = { x: box.x, y: box.y, w, h, afford, lvl };
+  }
+  // camera naar een upgradeknop sturen (vanuit het Upgrades-paneel)
+  R.focusUpgrade = function (id) {
+    const a = UPG_ANCHORS[id]; if (!a) return;
+    R.look(a[0], a[1] + 1.5, Math.min(goal.dist, (R._fitDist || 40) * 0.7));
+  };
+
   R.addFloat = function (x, y, z, text, col, big) {
     R.floats.push({ x, y, z, text, col: col || '#4ade80', life: 1.5, max: 1.5, big });
     if (R.floats.length > 50) R.floats.shift();
@@ -884,7 +959,7 @@
           pill(p[0], p[1], CFT.fmtMoney(G.carProfit(e.car.stage, e.car.golden, e.car.model)), e.car.golden ? '#ca8a04' : '#16a34a', { pulse: true, small: far });
         }
       }
-      if (line.full && s.upg.autoSell === 0) { const p = R.toScreen(LOT_X + 2.4, y0 + 2.4, 2.9); pill(p[0], p[1], '👆 Tap a car to sell it', '#dc2626', { pulse: true }); }
+      if (line.full && s.upg.autoSell === 0) { const p = R.toScreen(LOT_X + 2.4, y0 + 3.9, 1.3); pill(p[0], p[1], '👆 Tap a car to sell it', '#dc2626', { pulse: true }); }
     }
     // volgende productielijn
     if (s.lines < CFT.MAX_LINES) {
@@ -897,6 +972,8 @@
         R.hits.push({ x: c[0] - 110, y: c[1] - 22, w: 220, h: 44, kind: 'ghost' });
       }
     }
+    upgButton('autoProd');
+    upgButton('autoSell');
     // fonkelingen bij gouden auto's
     for (const sp of R._sparkles) {
       const p = R.toScreen(sp[0], sp[1], sp[2]);

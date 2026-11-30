@@ -219,3 +219,20 @@ De grootste problemen uit de analyse zijn opgelost. De resterende verbeteringen 
 2. **Echte CrazyGames SDK** — advertenties en de Data-module zijn hier niet bereikbaar; test in de CrazyGames-QA-tool.
 3. **Balanswijzigingen in de kern** (bijv. hogere doorvoerplafonds) veranderen het tempo van het hele spel en vragen speeldata van echte spelers.
 4. **Uitgeefbare sterren / extra content** is een ontwerpkeuze voor de makers.
+
+## Iteratie 16 — Upgradeknoppen in de 3D-fabriek (Auto Production en Sales Team)
+
+- **Verzoek:** automatische productie kopen via een knop boven de stapeltoren aan het begin van de lijn, het verkoopteam via een knop boven de showroom, rechtstreeks in de 3D-wereld.
+- **Verbetering:**
+  - Twee knoppen in de overlay, elk frame geprojecteerd vanuit een 3D-anker (bovenkant stapeltoren / boven het showroombord) met een pootje naar het object. Ze bewegen mee bij draaien, kantelen, verschuiven en zoomen en blijven naar de speler gericht. De grootte is vrijwel vast (schaal 0,86–1,08); bij ver uitzoomen een compacte variant met icoon en prijs.
+  - Inhoud: icoon, naam, prijs ("Buy · $70"); na aankoop "Lv N" en "Upgrade to Lv N+1 · prijs". Groen bij genoeg geld, grijs bij te weinig. Pulseert (met gloed) bij de eerste betaalbare aankoop. Verdwijnt bij het maximale niveau.
+  - De knoppen ontwijken HUD, missiekaarten, camerabalk, produceerknop, tabs, VIP-knop en het open paneel (10 uitwijkposities). Ligt het object zelf onder de interface of buiten beeld, dan wordt de knop niet getoond.
+  - Klikgebied minimaal 44 px hoog (touch); muis en touch via dezelfde canvas-invoer. Showroom-auto's houden voorrang.
+  - Kopen gaat via het bestaande `G.buyUpgrade` (via `U.act`): prijzen, balans, niveaus, missies, dagelijkse uitdagingen en saves ongewijzigd.
+  - Upgrades-paneel: bij deze twee staat nu **📍 In factory** (sluit het paneel, stuurt de camera naar de knop en toont een hint). In de 2D-fallback blijft de gewone koopknop.
+  - Tutorial: hint wijst naar de knop in de fabriek zodra die voor het eerst betaalbaar is. De Upgrades-badge geldt niet meer voor deze twee (de knop in de fabriek pulseert).
+  - Camera-indeling voor schermen van 641–1099 px: links ruimte voor de missiekaarten (≥ 900 px) of de fabriek onder de kaarten (< 900 px), zodat de stapeltoren niet onder de kaarten valt.
+  - De rode hint "Tap a car to sell it" staat lager in de showroom, zodat hij niet onder de verkoopknop valt.
+- **Bestanden:** `js/render3d.js`, `js/ui.js`, `tools/worldbuttons-test.js` (nieuw)
+- **Tests:** `tools/worldbuttons-test.js` op desktop 1366×768, desktop 1024×640, iPad Mini, iPhone 13 staand en liggend (105/105): zichtbaarheid, grijs/groen, hint, kopen met muis en touch, niveau na aankoop, draaien/terugdraaien/inzoomen/uitzoomen/verschuiven/kantelen (volgt object, in beeld, geen overlap, leesbare grootte), kopen na camerabeweging, "In factory", verdwijnen bij maximum, geen JS-fouten. Regressie-playtest 71/71. 2D-fallback (3 formaten) zonder fouten, met koopknop in het paneel.
+- **Bekend:** meldingen (toasts) kunnen een knop kort bedekken; ze laten klikken door, dus de knop blijft bruikbaar.

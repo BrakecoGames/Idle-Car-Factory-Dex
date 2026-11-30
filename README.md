@@ -56,6 +56,7 @@ GAME_IMPROVEMENT_LOG.md  Logboek van de verbeterloop (per iteratie: probleem, wi
 - **Beloningen:** doorlopende missies (altijd één actief doel), 3 dagelijkse uitdagingen, 20 prestaties (+3% inkomsten per stuk), gouden auto's (×10), VIP-kopers en gratis Turbo-verrassingen.
 - **Nieuw merk (prestige):** vanaf productielijn 2 kun je opnieuw beginnen voor ⭐ sterren (⌊√(verdiend deze run / $1B)⌋). Elke ster = +10% inkomsten voor altijd. Je houdt prestaties, statistieken en dagelijkse uitdagingen en start met automatische productie en verkoop. Merk-mijlpalen (5 / 25 / 100 / 400 / 1500 ⭐) laten je elke nieuwe start verder beginnen.
 - **Dagbonus:** elke dag dat je terugkomt een bonus (dag 1–7 oplopend, plus Turbo); een dag overslaan zet de reeks terug op dag 1.
+- **Upgrades in de fabriek:** *Auto Production* koop en upgrade je met de knop boven de stapeltoren, het *Sales Team* met de knop boven de showroom. Groen = betaalbaar, grijs = te duur; bij het maximum verdwijnt de knop. In het Upgrades-paneel brengt *📍 In factory* je erheen.
 - **Koopmodus NEXT:** koopt een station precies tot de volgende ×2-mijlpaal.
 - **Advertenties (optioneel):** 2× Turbo voor 3 minuten, VIP-bod ×3, offline inkomsten ×2, bouw direct klaar. Het spel is volledig speelbaar zonder ooit een advertentie te kijken.
 
@@ -125,6 +126,7 @@ Er kan één station en één productielijn tegelijk in aanbouw zijn. Tik op de 
 ```bash
 python3 -m http.server 8123 &
 node tools/playtest.js      # 71 checks: desktop, iPhone staand en liggend, prestige, saves, migratie, dagbonus
+node tools/worldbuttons-test.js  # upgradeknoppen in de 3D-fabriek (105 checks, 5 schermformaten)
 node tools/perftest.js      # JS-tijd per frame + lekcontrole met 4 volle lijnen
 node tools/simulate.js 30   # balans
 ```

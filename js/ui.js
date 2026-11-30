@@ -182,6 +182,7 @@
       h = best;
     }
     if (!h) return;
+    if (h.kind === 'upgbtn') { U.buyWorldUpgrade(h.id); return; }
     if (h.kind === 'lot') {
       const idx = G.rt.lines[h.li].lot.findIndex(e => e.slot === h.slot && !e.leaving);
       if (idx >= 0 && G.sellLotCar(h.li, idx, false)) U.bumpMoney();
@@ -202,6 +203,28 @@
     }
   };
 
+  // Upgrade kopen vanuit de 3D-fabriek: zelfde upgradesysteem als het Upgrades-paneel
+  U.WORLD_UPGRADES = ['autoProd', 'autoSell'];
+  U.worldUpgrades = () => !!R.is3D && !!R.upgAnchor;
+  U.buyWorldUpgrade = function (id) {
+    A.unlock();
+    if (!U.act('upg:' + id)) return false;
+    const a = R.upgAnchor(id);
+    if (a) {
+      R.burst(a[0], a[1], a[2] - 0.6, '#4ade80', 18);
+      R.addFloat(a[0], a[1], a[2] - 0.4, `Lv ${G.s.upg[id]}`, '#86efac', true);
+    }
+    return true;
+  };
+  // interface-rechthoeken (t.o.v. het canvas) die de knoppen in de fabriek niet mogen overlappen
+  U.updateBlockers = function () {
+    const cv = $('game').getBoundingClientRect(), out = [];
+    const add = el => { if (!el || el.hidden || el.offsetParent === null) return; const r = el.getBoundingClientRect(); if (r.width && r.height) out.push({ x: r.left - cv.left - 4, y: r.top - cv.top - 4, w: r.width + 8, h: r.height + 8 }); };
+    ['hud', 'missionCard', 'nextCard', 'camPad', 'actionRow', 'tabs', 'vipBtn'].forEach(id => add($(id)));
+    if (U.tab) add($('panel'));
+    R.blockers = out;
+  };
+
   // ================= Paneel =================
   const TITLES = { stations: '🏭 Factory', upgrades: '⬆️ Upgrades & technology', models: '🚘 Car models', missions: '🎯 Missions & challenges', achievements: '🏆 Achievements' };
   U.openTab = function (tab, focusStation) {
@@ -220,6 +243,7 @@
       if (el) el.scrollIntoView({ block: 'center' });
     }
     U.layoutPads();
+    U.updateBlockers();
   };
   U.closePanel = function () {
     U.tab = null;
@@ -228,6 +252,7 @@
     $('app').classList.remove('panel-open');
     document.querySelectorAll('#tabs button').forEach(b => b.classList.remove('on'));
     U.layoutPads();
+    U.updateBlockers();
   };
   U.shortLand = () => window.innerHeight <= 520 && window.innerWidth > window.innerHeight && window.innerWidth >= 600;
   U.layoutPads = function () {
@@ -244,7 +269,9 @@
     const small = window.innerWidth < 641;
     // kleine schermen: de missiekaart staat over de volle breedte, dus de fabriek begint eronder
     R.pad.t = small ? Math.max(120, $('sideCards').getBoundingClientRect().bottom + 6) : 70;
-    R.pad.l = !small && window.innerWidth >= 1100 ? 320 : 10;
+    // missiekaarten linksboven: brede schermen houden links ruimte vrij, smallere (641–899 px) beginnen eronder
+    R.pad.l = !small && window.innerWidth >= 900 ? 320 : 10;
+    if (!small && window.innerWidth < 900) R.pad.t = Math.max(70, $('sideCards').getBoundingClientRect().bottom + 6);
     R.pad.r = wide && U.tab ? 410 : 10;
     R.pad.b = !wide && U.tab ? window.innerHeight * 0.58 + 64 : small ? 170 : 165;
     if (!R.cam.user) R.fit();
@@ -339,7 +366,7 @@
       const now = G.upgEffect(u.id, lvl), next = max ? '' : G.upgEffect(u.id, lvl + 1);
       h += `<div class="item"><div class="ic">${u.icon}</div><div><div class="nm">${u.name} <span class="lv">${lvl ? 'Lv ' + lvl : ''}</span></div>
         <div class="ds">${esc(now)}${next ? ` → <b>${esc(next)}</b>` : ''}</div></div>
-        ${max ? '<span class="done-tag">MAX</span>' : btn('upg:' + u.id, fm(cost), lvl ? 'upgrade' : 'buy', s.money >= cost, lvl ? '' : 'gold', true)}</div>`;
+        ${max ? '<span class="done-tag">MAX</span>' : U.worldUpgrades() && U.WORLD_UPGRADES.includes(u.id) ? btn('locate:' + u.id, '📍 In factory', fm(cost), true, 'blue') : btn('upg:' + u.id, fm(cost), lvl ? 'upgrade' : 'buy', s.money >= cost, lvl ? '' : 'gold', true)}</div>`;
     }
     h += '<h3>Technology</h3>';
     for (const t of CFT.TECH) {
@@ -431,6 +458,7 @@
       case 'select': ok = G.selectModel(+v); if (ok) { A.click(); U.toast(`🚘 The ${MODELS[+v].name} is now in production`, 'good'); } break;
       case 'mission': ok = U.claimMissionDialog(); break;
       case 'prestige': U.prestigeDialog(); return true;
+      case 'locate': A.click(); U.closePanel(); R.focusUpgrade(v); U._locate = { id: v, until: performance.now() + 4000 }; return true;
       case 'daily': ok = G.claimDaily(+v) > 0; if (ok) { U.bumpMoney(); A.coin(true); U.toast(`📅 Challenge complete! +2 min Turbo`, 'gold'); } break;
     }
     if (!ok && !repeat && k !== 'mission') A.error();
@@ -546,12 +574,13 @@
       panelTimer = 0;
       const badges = {
         stations: (() => { const nb = s.stations.findIndex(l => l === 0); return (nb >= 0 && G.canBuild(nb) && s.money >= ST[nb].build) || (G.canBuyLine() && s.money >= G.lineCost()) || (G.canPrestige() && G.prestigeGain() >= Math.max(1, s.prestige.stars)); })(),
-        upgrades: CFT.TECH.some(t => !s.tech[t.id] && G.reqMet(t.req) && s.money >= t.cost) || (['autoProd', 'autoSell'].some(id => s.upg[id] === 0 && s.money >= G.upgCost(id))),
+        upgrades: CFT.TECH.some(t => !s.tech[t.id] && G.reqMet(t.req) && s.money >= t.cost) || (!U.worldUpgrades() && ['autoProd', 'autoSell'].some(id => s.upg[id] === 0 && s.money >= G.upgCost(id))),
         models: (() => { const mi = s.models.findIndex(x => !x); return mi > 0 && G.reqMet(MODELS[mi].req) && s.money >= MODELS[mi].research; })(),
         missions: done || (s.daily && s.daily.tasks.some(t => !t.claimed && t.p >= t.n)),
         achievements: U.unseenAch > 0,
       };
       document.querySelectorAll('#tabs button').forEach(bt => { bt.querySelector('.badge').hidden = !badges[bt.dataset.tab]; });
+      U.updateBlockers();
       U.refreshPanel(false);
       U.updateHint();
     }
@@ -590,6 +619,17 @@
         const line = G.rt.lines[0];
         const h = R.hits.find(x => x.kind === 'station' && x.li === 0 && line.cars.some(c => c.proc === x.i));
         if (h) { target = [h.x + h.w / 2, h.y - 8, h.y + h.h + 8]; text = 'Tap a working machine to help it go faster!'; }
+      }
+    }
+    // automatisering kopen in de fabriek zelf (eerste aankoop), of na 'In factory' in het paneel
+    if (!target && U.worldUpgrades() && !U.tab) {
+      const loc = U._locate && performance.now() < U._locate.until ? U._locate.id : null;
+      for (const id of loc ? [loc] : U.WORLD_UPGRADES) {
+        const b = R.upgButtons[id];
+        if (!b || (!loc && (s.upg[id] > 0 || !b.afford))) continue;
+        target = [b.x + b.w / 2, b.y - 8, b.y + b.h + 8];
+        text = loc ? `Upgrade ${G.upgDef(id).name} here` : id === 'autoProd' ? 'Buy Auto Production: cars start by themselves!' : 'Hire a Sales Team: cars sell by themselves!';
+        break;
       }
     }
     if (target) {
